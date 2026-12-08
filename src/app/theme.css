@@ -1,0 +1,57 @@
+/* Accent override shared by the authenticated app shell. */
+.app-root {
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, #f4f1eb);
+  --accent-shadow: color-mix(in srgb, var(--accent) 58%, transparent);
+}
+.app-root .app-canvas {
+  border-color: var(--accent);
+  box-shadow: 8px 8px 0 var(--accent-shadow);
+}
+.app-root .card {
+  border-color: var(--accent);
+  box-shadow: 4px 4px 0 var(--accent-shadow);
+}
+.app-root .card-hover:hover { box-shadow: 6px 6px 0 var(--accent-shadow); }
+.app-root .btn { border-color: var(--accent); }
+.app-root .btn-primary,
+.app-root .btn-clay {
+  color: #f8f6f1;
+  background-color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 3px 3px 0 var(--accent-shadow);
+}
+.app-root .btn-primary:hover:not(:disabled),
+.app-root .btn-clay:hover:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 86%, #000); }
+.app-root .btn-soft,
+.app-root .btn-outline { color: var(--accent); border-color: var(--accent); }
+.app-root .btn-soft { background: var(--accent-soft); }
+.app-root .btn-outline:hover:not(:disabled) { background: var(--accent-soft); }
+.app-root .chip { border-color: color-mix(in srgb, var(--accent) 60%, #aaa7a0); color: var(--accent); }
+.app-root .chip-active { color: #f8f6f1; background: var(--accent); border-color: var(--accent); }
+.app-root .input { border-color: var(--accent); color: var(--accent); }
+.app-root .input:focus { box-shadow: 3px 3px 0 var(--accent-shadow); }
+.app-root .divider { background: var(--accent); }
+.app-root .bottom-nav { border-color: var(--accent) !important; background: var(--accent) !important; }
+.app-root .bottom-nav button[aria-current="page"] { color: var(--accent); box-shadow: 2px 2px 0 var(--accent-shadow); }
+.app-root .app-canvas .text-black,
+.app-root .app-canvas .text-ink,
+.app-root .app-canvas .text-sage,
+.app-root .app-canvas .text-clay,
+.app-root .text-black { color: var(--accent) !important; }
+.app-root .border-black,
+.app-root [class~="border-[#171717]"],
+.app-root [class*="border-[#171717]"] { border-color: var(--accent) !important; }
+.app-root .bg-black,
+.app-root [class~="bg-[#171717]"],
+.app-root [class*="bg-[#171717]/"],
+.app-root [class*="bg-[#171717]"],
+.app-root [class*="bg-[#103633]"],
+.app-root [class*="bg-[#123a37]"] { background-color: var(--accent) !important; }
+.app-root [class*="shadow-["] { box-shadow: 4px 4px 0 var(--accent-shadow) !important; }
+.app-root .text-white { color: #f8f6f1 !important; }
+.app-root .bg-white\/12 { background-color: color-mix(in srgb, var(--accent) 84%, #fff) !important; }
+.app-root .bg-white\/6,
+.app-root .bg-white\/8 { background-color: rgba(255,255,255,.08) !important; }
+@media (max-width: 639px) {
+  .app-root .app-canvas { box-shadow: 5px 5px 0 var(--accent-shadow); }
+}
