@@ -1,4 +1,4 @@
-# Âncora
+# AncoraApp — Âncora
 
 Aplicação de autocuidado em React, com API em Python/FastAPI e dados em PostgreSQL. O frontend e a API são servidos pela mesma origem em produção; a interface também pode ser instalada como PWA.
 
