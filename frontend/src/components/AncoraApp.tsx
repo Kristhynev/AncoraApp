@@ -195,7 +195,11 @@ export function AncoraApp({
 
   return (
     <AppContext.Provider value={contextValue}>
-      <div className="app-root min-h-screen" style={{ "--accent": accentInfo(accent).color } as CSSProperties}>
+      <div
+        className="app-root min-h-screen"
+        data-low-energy={lowEnergy}
+        style={{ "--accent": accentInfo(accent).color } as CSSProperties}
+      >
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-[268px] flex-col overflow-y-auto border-r-2 border-black bg-[#171717] px-6 py-8 text-[#f2f4e9] lg:flex">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white bg-[#f4f1eb] text-black"><AnchorLogo className="h-7 w-7" /></span>
