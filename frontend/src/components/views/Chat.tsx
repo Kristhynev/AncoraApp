@@ -2,16 +2,18 @@
 
 import { MessageCircle, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useApp } from "@/components/AppContext";
 import { GuardianPortrait } from "@/components/GuardianPortrait";
 import { SectionHeader } from "@/components/ui";
-import { guardianOfDay } from "@/lib/guardians";
-import { localDay } from "@/lib/types";
+import { apiFetch } from "@/lib/api";
+import { guardianByKey } from "@/lib/guardians";
 
 type Message = { id: number; role: "user" | "guardian"; body: string };
 const STARTERS = ["Hoje está difícil", "Quero falar de algo bom", "Me ajuda a respirar"];
 
 export function Chat() {
-  const guardian = guardianOfDay(localDay());
+  const { guardian: selectedGuardian } = useApp();
+  const guardian = guardianByKey(selectedGuardian);
   const [messages, setMessages] = useState<Message[]>([]);
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -19,7 +21,7 @@ export function Chat() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    void fetch("/api/chat", { cache: "no-store" })
+    void apiFetch("/api/chat", { cache: "no-store" })
       .then((response) => {
         if (!response.ok) throw new Error("Não foi possível carregar a conversa.");
         return response.json();
@@ -38,7 +40,7 @@ export function Chat() {
     setError("");
     setMessage("");
     try {
-      const response = await fetch("/api/chat", {
+      const response = await apiFetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text }),
@@ -60,7 +62,7 @@ export function Chat() {
       <section className="overflow-hidden rounded-[22px] border-2 border-black bg-[#171717]">
         <div className="flex items-center gap-3 border-b border-white/20 px-4 py-3 text-white">
           <span className="h-11 w-11 overflow-hidden rounded-xl border border-white/50"><GuardianPortrait guardian={guardian.key} /></span>
-          <div><p className="text-sm font-bold">{guardian.name}</p><p className="text-xs text-[#c4c1ba]">Seu guardião de hoje · apoio virtual</p></div>
+          <div><p className="text-sm font-bold">{guardian.name}</p><p className="text-xs text-[#c4c1ba]">Seu guardião · apoio virtual</p></div>
         </div>
         <div className="soft-scroll min-h-[420px] max-h-[520px] overflow-y-auto bg-[#f4f1eb] p-4 sm:p-5">
           {messages.length === 0 && (

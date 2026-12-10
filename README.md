@@ -1,6 +1,6 @@
 # AncoraApp — Âncora
 
-Aplicação de autocuidado em React, com API em Python/FastAPI e dados em PostgreSQL. O frontend e a API são servidos pela mesma origem em produção; a interface também pode ser instalada como PWA.
+Aplicação de autocuidado em React, com API em Python/FastAPI e dados em PostgreSQL. O frontend pode ser publicado como site estático no GitHub Pages; a interface também pode ser instalada como PWA.
 
 ## Executar localmente
 
@@ -33,13 +33,15 @@ Para validar ou compilar o frontend, use `npm.cmd --prefix frontend run typechec
 
 Configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URI` como variáveis de ambiente. O endereço de callback deve ser `/api/auth/google/callback` no mesmo domínio do app. Não coloque credenciais no código nem no repositório.
 
-## Publicar na Vercel com Neon
+## Publicar no GitHub Pages, Render e Neon
 
-O `vercel.json` configura o frontend Vite e a API FastAPI como serviços separados, encaminhando `/api/*` para o backend. Importe este repositório na Vercel e crie um projeto PostgreSQL novo no Neon; use a connection string do banco Neon como `DATABASE_URL` nas variáveis do serviço backend. Não use a URL do banco local nem copie dados locais sem revisar e autorizar a migração.
+O GitHub Pages hospeda somente o frontend estático; a API FastAPI e o PostgreSQL precisam de serviços separados. O arquivo `render.yaml` prepara a API para o Render. Crie um banco PostgreSQL no Neon e configure a connection string como `DATABASE_URL` no serviço Render. Não use a URL do banco local nem copie dados locais sem revisar e autorizar a migração.
 
-Configure também `COOKIE_SECURE=true` e `PUBLIC_BASE_URL` com o domínio HTTPS da aplicação. O login Google é opcional; para ativá-lo, configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URI` como segredos no provedor. O callback deve ser `https://<domínio>/api/auth/google/callback`.
+No GitHub, habilite Pages com a origem **GitHub Actions**. Adicione a variável de repositório `VITE_API_BASE_URL` com a URL HTTPS pública do serviço Render (sem `/` no final); o workflow `.github/workflows/deploy-pages.yml` publica o build a cada push em `main`. No Render, configure `PUBLIC_BASE_URL` com a URL pública da API e mantenha `COOKIE_SECURE=true`. O `FRONTEND_URL` e `FRONTEND_ORIGINS` no `render.yaml` correspondem ao endereço Pages deste repositório.
 
-O plano gratuito do Neon tem limites de uso e armazenamento; consulte os termos atuais antes de criar o banco. A Vercel e o Neon exigem contas separadas. Não coloque connection strings nem credenciais no código ou no repositório.
+O login Google é opcional. Para ativá-lo, configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URI` no Render; o callback deve ser `<URL pública da API>/api/auth/google/callback`. O app Pages e a API Render ficam em domínios diferentes: a API usa CORS com credenciais e cookies `SameSite=None`, mas navegadores que bloqueiam cookies de terceiros podem impedir login e persistência de sessão. Um domínio próprio compartilhado entre frontend e API é necessário para evitar essa limitação de forma confiável.
+
+GitHub Pages, Render e Neon exigem contas separadas e seus planos gratuitos têm limites; consulte os termos atuais antes de criar os serviços. Não coloque connection strings nem credenciais no código ou no repositório.
 
 ## Privacidade e dados
 

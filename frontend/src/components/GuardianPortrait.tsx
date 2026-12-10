@@ -95,24 +95,6 @@ export function GuardianPortrait({ guardian, ...props }: SVGProps<SVGSVGElement>
         </g>
       )}
 
-      {!["musico", "paladino", "filosofo", "espiao"].includes(guardian) && (
-        <g {...stroke}>
-          <path d="M10 119c3-18 13-29 31-34l19-8 19 8c18 5 28 16 31 34H10Z" fill="currentColor" />
-          <path d="M41 72v16c5 7 12 10 19 10s14-3 19-10V72" fill="#d8d5cf" />
-          <path d="M30 48c0-21 12-33 30-33 19 0 31 13 31 34v17c0 16-13 27-31 27S30 82 30 66V48Z" fill="#eeeae4" />
-          <path d="M28 44c2-18 13-30 32-30 20 0 32 12 33 31-15 2-35-2-65-1Z" fill="currentColor" />
-          <path d="M42 56c4-3 9-3 14 0m12 0c5-3 10-3 14 0" />
-          <ellipse cx="49" cy="62" rx="2.2" ry="2.8" fill="currentColor" stroke="none" />
-          <ellipse cx="72" cy="62" rx="2.2" ry="2.8" fill="currentColor" stroke="none" />
-          <path d="M60 63v8m-7 6c5 3 10 3 15 0" />
-          {guardian === "sabio" && <path d="M27 44c8-10 18-15 31-17 11-2 22 1 33 9M33 88l27 31 27-31" />}
-          {guardian === "artista" && <><circle cx="24" cy="32" r="8" fill="#d8d5cf" /><path d="M24 24c10 4 15 10 17 19M17 39l14-14" /><path d="m77 88 13 31h-26l13-31Z" fill="#d8d5cf" /></>}
-          {guardian === "explorador" && <><path d="M31 28 60 5l29 23-29 12-29-12Z" fill="#d8d5cf" /><path d="M60 17v20" /></>}
-          {guardian === "detetive" && <><path d="M24 38c8-16 20-23 36-23 15 0 27 7 35 21l-71 2Z" fill="#d8d5cf" /><circle cx="60" cy="60" r="6" fill="#d8d5cf" /><path d="M66 66l14 14" /></>}
-          {guardian === "astronauta" && <><circle cx="60" cy="54" r="41" fill="none" stroke="#d8d5cf" strokeWidth="5" /><path d="M19 54h82M60 13v82" stroke="#d8d5cf" strokeWidth="1.5" /><circle cx="60" cy="54" r="8" fill="#d8d5cf" stroke="none" /></>}
-        </g>
-      )}
-
       <rect x="1" y="1" width="118" height="118" rx="18" stroke="currentColor" strokeWidth="2" />
     </svg>
   );

@@ -17,6 +17,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, create_engine, delete, func, select, update
@@ -51,6 +52,7 @@ CHECKIN_TAGS = {
 ANCHOR_CATEGORIES = {"Pessoas", "Lugares", "Lembretes", "Pequenas coisas"}
 TONES = {"sage", "clay", "sky", "sand"}
 ACCENTS = {"ink", "ocean", "forest", "berry", "plum", "copper"}
+GUARDIANS = {"musico", "filosofo", "paladino", "espiao"}
 
 
 class Base(DeclarativeBase):
@@ -67,6 +69,7 @@ class User(Base):
     google_sub: Mapped[str | None] = mapped_column(String(255))
     accent: Mapped[str] = mapped_column(String(24), nullable=False, default="ink")
     low_energy: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    guardian: Mapped[str] = mapped_column(String(24), nullable=False, default="musico")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
@@ -141,6 +144,7 @@ class BreathingSession(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     technique: Mapped[str] = mapped_column(String(40), nullable=False)
     seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_sample: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
@@ -178,12 +182,14 @@ def ensure_schema() -> None:
     with engine.begin() as connection:
         connection.exec_driver_sql("ALTER TABLE users ADD COLUMN IF NOT EXISTS accent varchar(24) NOT NULL DEFAULT 'ink'")
         connection.exec_driver_sql("ALTER TABLE users ADD COLUMN IF NOT EXISTS low_energy boolean NOT NULL DEFAULT false")
+        connection.exec_driver_sql("ALTER TABLE users ADD COLUMN IF NOT EXISTS guardian varchar(24) NOT NULL DEFAULT 'musico'")
         connection.exec_driver_sql("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub varchar(255)")
         connection.exec_driver_sql("ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL")
         connection.exec_driver_sql("ALTER TABLE checkins ADD COLUMN IF NOT EXISTS user_id integer REFERENCES users(id) ON DELETE CASCADE")
         connection.exec_driver_sql("ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS user_id integer REFERENCES users(id) ON DELETE CASCADE")
         connection.exec_driver_sql("ALTER TABLE anchors ADD COLUMN IF NOT EXISTS user_id integer REFERENCES users(id) ON DELETE CASCADE")
         connection.exec_driver_sql("ALTER TABLE breathing_sessions ADD COLUMN IF NOT EXISTS user_id integer REFERENCES users(id) ON DELETE CASCADE")
+        connection.exec_driver_sql("ALTER TABLE breathing_sessions ADD COLUMN IF NOT EXISTS is_sample boolean NOT NULL DEFAULT false")
         connection.exec_driver_sql("ALTER TABLE checkins DROP CONSTRAINT IF EXISTS checkins_day_unique")
         connection.exec_driver_sql("DROP INDEX IF EXISTS checkins_day_unique")
         connection.exec_driver_sql("CREATE UNIQUE INDEX IF NOT EXISTS checkins_user_day_idx ON checkins(user_id, day)")
@@ -229,13 +235,14 @@ def create_session(db: Session, user_id: int, lifetime: int = SESSION_MAX_AGE) -
 
 def set_session_cookie(response: Response, token: str, lifetime: int = SESSION_MAX_AGE) -> None:
     secure = os.getenv("COOKIE_SECURE", "").lower() == "true" or os.getenv("PUBLIC_BASE_URL", "").startswith("https://")
+    same_site = "none" if os.getenv("FRONTEND_URL", "").strip() else "lax"
     response.set_cookie(
         SESSION_COOKIE,
         token,
         max_age=lifetime,
         httponly=True,
         secure=secure,
-        samesite="lax",
+        samesite=same_site,
         path="/",
     )
 
@@ -330,8 +337,8 @@ def seed_user(db: Session, user_id: int) -> None:
     db.add_all([
         JournalEntry(user_id=user_id, day=shift_day(today, -3), prompt="O que foi leve hoje?", body="A chuva começou bem na hora em que eu fechei o computador. Fiquei na varanda ouvindo, sem fazer nada. Parece pouco, mas foi o bastante.", mood=4, is_sample=True),
         JournalEntry(user_id=user_id, day=shift_day(today, -7), prompt="O que você precisa soltar?", body="Preciso soltar a ideia de que preciso dar conta de tudo hoje. Amanhã também existe.", mood=3, is_sample=True),
-        BreathingSession(user_id=user_id, technique="calma", seconds=114),
-        BreathingSession(user_id=user_id, technique="equilibrio", seconds=60),
+        BreathingSession(user_id=user_id, technique="calma", seconds=114, is_sample=True),
+        BreathingSession(user_id=user_id, technique="equilibrio", seconds=60, is_sample=True),
     ])
     db.commit()
 
@@ -362,7 +369,7 @@ def build_state(db: Session, user_id: int) -> dict[str, list[dict[str, Any]]]:
             for row in anchors
         ],
         "sessions": [
-            {"id": row.id, "technique": row.technique, "seconds": row.seconds, "createdAt": iso(row.created_at)}
+            {"id": row.id, "technique": row.technique, "seconds": row.seconds, "isSample": row.is_sample, "createdAt": iso(row.created_at)}
             for row in sessions
         ],
     }
@@ -375,6 +382,7 @@ def user_payload(user: User) -> dict[str, Any]:
         "email": user.email,
         "accent": user.accent,
         "lowEnergy": user.low_energy,
+        "guardian": user.guardian,
     }
 
 
@@ -400,8 +408,12 @@ def public_origin(request: Request) -> str:
     return os.getenv("PUBLIC_BASE_URL", str(request.base_url).rstrip("/")).rstrip("/")
 
 
-def auth_error_redirect(request: Request, message: str) -> RedirectResponse:
-    location = f"/?{urllib.parse.urlencode({'authError': message})}"
+def frontend_home() -> str:
+    return f"{os.getenv('FRONTEND_URL', '').rstrip('/')}/"
+
+
+def auth_error_redirect(message: str) -> RedirectResponse:
+    location = f"{frontend_home()}?{urllib.parse.urlencode({'authError': message})}"
     return RedirectResponse(location, status_code=303)
 
 
@@ -416,6 +428,19 @@ def google_json_request(url: str, payload: dict[str, str]) -> dict[str, Any]:
 
 
 app = FastAPI(title="Âncora API", docs_url=None, redoc_url=None)
+frontend_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip()
+]
+if frontend_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=frontend_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 @app.exception_handler(HTTPException)
@@ -504,7 +529,7 @@ def guest(request: Request, db: Session = Depends(get_db)):
     if "application/json" in request.headers.get("accept", ""):
         result: Response = JSONResponse({"ok": True, "user": user_payload(user)})
     else:
-        result = RedirectResponse("/", status_code=303)
+        result = RedirectResponse(frontend_home(), status_code=303)
     set_session_cookie(result, token, GUEST_SESSION_AGE)
     return result
 
@@ -519,7 +544,13 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
         else:
             db.execute(delete(AuthSession).where(AuthSession.token_hash == token_digest(token)))
         db.commit()
-    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax")
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        secure=os.getenv("COOKIE_SECURE", "").lower() == "true" or os.getenv("PUBLIC_BASE_URL", "").startswith("https://"),
+        samesite="none" if os.getenv("FRONTEND_URL", "").strip() else "lax",
+    )
     return {"ok": True}
 
 
@@ -527,7 +558,7 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 def google_start(request: Request, response: Response):
     client_id = os.getenv("GOOGLE_CLIENT_ID", "")
     if not client_id:
-        return auth_error_redirect(request, "O login do Google ainda não foi configurado.")
+        return auth_error_redirect("O login do Google ainda não foi configurado.")
     state = secrets.token_urlsafe(32)
     redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", f"{public_origin(request)}/api/auth/google/callback")
     query = urllib.parse.urlencode({
@@ -549,12 +580,12 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
     state = request.query_params.get("state", "")
     expected_state = request.cookies.get("ancora_google_state", "")
     if not state or not expected_state or not hmac.compare_digest(state, expected_state):
-        return auth_error_redirect(request, "Não foi possível validar o login do Google.")
+        return auth_error_redirect("Não foi possível validar o login do Google.")
     code = request.query_params.get("code", "")
     client_id = os.getenv("GOOGLE_CLIENT_ID", "")
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "")
     if not code or not client_id or not client_secret:
-        return auth_error_redirect(request, "O login do Google não foi concluído.")
+        return auth_error_redirect("O login do Google não foi concluído.")
     redirect_uri = os.getenv("GOOGLE_REDIRECT_URI", f"{public_origin(request)}/api/auth/google/callback")
     try:
         token_data = google_json_request("https://oauth2.googleapis.com/token", {
@@ -575,20 +606,20 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
             profile = json.loads(result.read())
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, json.JSONDecodeError):
         logger.exception("Falha na autenticação Google")
-        return auth_error_redirect(request, "Não foi possível validar sua conta do Google.")
+        return auth_error_redirect("Não foi possível validar sua conta do Google.")
     if not isinstance(profile, dict) or profile.get("verified_email") is not True:
-        return auth_error_redirect(request, "Use uma conta Google com e-mail verificado.")
+        return auth_error_redirect("Use uma conta Google com e-mail verificado.")
     google_sub = profile.get("id")
     email = profile.get("email")
     name = profile.get("name") or profile.get("given_name")
     if not isinstance(google_sub, str) or not isinstance(email, str) or not isinstance(name, str):
-        return auth_error_redirect(request, "O Google não retornou os dados necessários.")
+        return auth_error_redirect("O Google não retornou os dados necessários.")
     email = email.strip().lower()
     user = db.scalar(select(User).where(User.google_sub == google_sub))
     if not user:
         user = db.scalar(select(User).where(User.email == email))
         if user and user.google_sub and user.google_sub != google_sub:
-            return auth_error_redirect(request, "Este e-mail está vinculado a outra conta.")
+            return auth_error_redirect("Este e-mail está vinculado a outra conta.")
         if user:
             user.google_sub = google_sub
         else:
@@ -597,7 +628,7 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
     token = create_session(db, user.id)
-    destination = RedirectResponse("/", status_code=303)
+    destination = RedirectResponse(frontend_home(), status_code=303)
     set_session_cookie(destination, token)
     destination.delete_cookie("ancora_google_state", path="/")
     return destination
@@ -733,7 +764,7 @@ async def create_breathing_session(request: Request, db: Session = Depends(get_d
 @app.delete("/api/samples")
 def delete_samples(request: Request, db: Session = Depends(get_db)):
     user = require_user(request, db)
-    for model in (Checkin, JournalEntry, Anchor):
+    for model in (Checkin, JournalEntry, Anchor, BreathingSession):
         db.execute(delete(model).where(model.user_id == user.id, model.is_sample.is_(True)))
     db.commit()
     return {"ok": True}
@@ -752,11 +783,20 @@ async def update_preferences(request: Request, db: Session = Depends(get_db)):
         if not isinstance(body["lowEnergy"], bool):
             raise HTTPException(status_code=400, detail="Modo inválido.")
         values["low_energy"] = body["lowEnergy"]
+    if "guardian" in body:
+        if not isinstance(body["guardian"], str) or body["guardian"] not in GUARDIANS:
+            raise HTTPException(status_code=400, detail="Personagem inválido.")
+        values["guardian"] = body["guardian"]
     if not values:
         raise HTTPException(status_code=400, detail="Nenhuma preferência enviada.")
     db.execute(update(User).where(User.id == user.id).values(**values))
     db.commit()
-    return {"ok": True, **({"accent": values["accent"]} if "accent" in values else {}), **({"lowEnergy": values["low_energy"]} if "low_energy" in values else {})}
+    return {
+        "ok": True,
+        **({"accent": values["accent"]} if "accent" in values else {}),
+        **({"lowEnergy": values["low_energy"]} if "low_energy" in values else {}),
+        **({"guardian": values["guardian"]} if "guardian" in values else {}),
+    }
 
 
 @app.get("/api/contacts")

@@ -34,6 +34,7 @@ export type BreathingSession = {
   id: number;
   technique: string;
   seconds: number;
+  isSample: boolean;
   createdAt: string;
 };
 

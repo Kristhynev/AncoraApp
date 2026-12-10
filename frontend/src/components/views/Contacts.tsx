@@ -3,6 +3,7 @@
 import { Phone, Plus, Trash2, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SectionHeader } from "@/components/ui";
+import { apiFetch } from "@/lib/api";
 
 type Contact = { id: number; name: string; phone: string; relationship: string | null };
 
@@ -14,13 +15,13 @@ export function Contacts() {
   const [error, setError] = useState("");
 
   async function load() {
-    const response = await fetch("/api/contacts", { cache: "no-store" });
+    const response = await apiFetch("/api/contacts", { cache: "no-store" });
     const data = await response.json();
     if (response.ok) setContacts(data.contacts);
   }
 
   useEffect(() => {
-    void fetch("/api/contacts", { cache: "no-store" })
+    void apiFetch("/api/contacts", { cache: "no-store" })
       .then((response) => response.json())
       .then((data) => { if (data.contacts) setContacts(data.contacts); });
   }, []);
@@ -28,7 +29,7 @@ export function Contacts() {
   async function add(event: React.FormEvent) {
     event.preventDefault();
     setError("");
-    const response = await fetch("/api/contacts", {
+    const response = await apiFetch("/api/contacts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, phone, relationship }),
@@ -45,7 +46,7 @@ export function Contacts() {
   }
 
   async function remove(id: number) {
-    await fetch(`/api/contacts/${id}`, { method: "DELETE" });
+    await apiFetch(`/api/contacts/${id}`, { method: "DELETE" });
     await load();
   }
 

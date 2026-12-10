@@ -1,10 +1,13 @@
-const CACHE_NAME = "ancora-shell-v2";
-const OFFLINE_URL = "/offline.html";
+const CACHE_NAME = "ancora-shell-v3";
+const APP_SCOPE = new URL("./", self.registration.scope);
+const OFFLINE_URL = new URL("offline.html", APP_SCOPE);
+const ICON_URL = new URL("pwa-icon.svg", APP_SCOPE);
+const ASSETS_PATH = new URL("assets/", APP_SCOPE).pathname;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll([OFFLINE_URL, "/pwa-icon.svg"]))
+      .then((cache) => cache.addAll([OFFLINE_URL.href, ICON_URL.href]))
       .then(() => self.skipWaiting()),
   );
 });
@@ -24,14 +27,14 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(async () => {
-      const cached = await caches.match(OFFLINE_URL);
+      const cached = await caches.match(OFFLINE_URL.href);
       if (cached) return cached;
       return Response.error();
     }));
     return;
   }
 
-  if (url.pathname.startsWith("/assets/") || url.pathname === "/pwa-icon.svg") {
+  if (url.pathname.startsWith(ASSETS_PATH) || url.href === ICON_URL.href) {
     event.respondWith(caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {

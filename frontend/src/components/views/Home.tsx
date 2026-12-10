@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   BookOpen,
+  Check,
   FlaskConical,
   HeartHandshake,
   HeartPulse,
@@ -13,11 +14,10 @@ import {
   Sparkles,
   Wind,
 } from "lucide-react";
-import { useMemo } from "react";
 import { useApp } from "@/components/AppContext";
 import { AnchorLogo } from "@/components/AnchorLogo";
 import { GuardianPortrait } from "@/components/GuardianPortrait";
-import { GUARDIANS, guardianOfDay } from "@/lib/guardians";
+import { GUARDIANS, guardianByKey, type GuardianKey } from "@/lib/guardians";
 import { Card, MoodChart, MoodDot, MoodIcon } from "@/components/ui";
 import {
   computeStreak,
@@ -28,18 +28,33 @@ import {
 } from "@/lib/types";
 
 export function Home() {
-  const { state, today, go, quickMood } = useApp();
-  const guardian = useMemo(() => guardianOfDay(today), [today]);
+  const { state, today, go, quickMood, guardian: selectedGuardian, setGuardian, action, busy } = useApp();
+  const guardian = guardianByKey(selectedGuardian);
   const todayCheckin = state.checkins.find((c) => c.day === today);
   const streak = computeStreak(state.checkins, today);
   const minutes = Math.round(state.sessions.reduce((sum, s) => sum + s.seconds, 0) / 60);
-  const totalXp = state.checkins.length * 500 + state.journal.length * 800 + state.sessions.length * 500 + state.anchors.length * 100;
+  const totalXp =
+    state.checkins.filter((item) => !item.isSample).length * 500 +
+    state.journal.filter((item) => !item.isSample).length * 800 +
+    state.sessions.filter((item) => !item.isSample).length * 500 +
+    state.anchors.filter((item) => !item.isSample).length * 100;
   const level = Math.floor(totalXp / 3000) + 1;
   const nextLevelXp = level * 3000;
-  const xpProgress = Math.min(100, (totalXp / nextLevelXp) * 100);
+  const levelStartXp = (level - 1) * 3000;
+  const xpProgress = ((totalXp - levelStartXp) / 3000) * 100;
   const avgMood = state.checkins.length
     ? (state.checkins.reduce((sum, c) => sum + c.mood, 0) / state.checkins.length).toFixed(1).replace(".", ",")
     : "—";
+
+  async function chooseGuardian(key: GuardianKey) {
+    if (key === selectedGuardian || busy) return;
+    setGuardian(key);
+    const ok = await action("/api/preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ guardian: key }),
+    }, `${guardianByKey(key).name} agora acompanha sua jornada.`);
+    if (!ok) setGuardian(selectedGuardian);
+  }
 
   return (
     <div className="space-y-6">
@@ -74,7 +89,7 @@ export function Home() {
 
         <div className="grid md:grid-cols-[1.05fr_.95fr]">
           <div className="order-2 flex flex-col justify-center p-5 md:order-1 md:p-8">
-            <p className="eyebrow text-muted">guardião do dia · classe de cuidado</p>
+            <p className="eyebrow text-muted">seu guardião · classe de cuidado</p>
             <h2 className="font-display mt-2 text-[2.6rem] leading-none text-ink md:text-[3.25rem]">{guardian.name}</h2>
             <p className="mt-1 text-sm font-bold text-muted">{guardian.title}</p>
             <p className="mt-2 text-sm font-semibold text-muted">Lv. {String(level).padStart(2, "0")} <span className="px-1">·</span> {totalXp.toLocaleString("pt-BR")} exp</p>
@@ -92,7 +107,7 @@ export function Home() {
                 <div className="h-full rounded-full bg-black transition-all duration-700" style={{ width: `${xpProgress}%` }} />
               </div>
               <div className="mt-2 flex justify-between text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                <span>{totalXp.toLocaleString("pt-BR")} exp</span>
+                <span>{levelStartXp.toLocaleString("pt-BR")} exp</span>
                 <span>{nextLevelXp.toLocaleString("pt-BR")} exp</span>
               </div>
             </div>
@@ -116,7 +131,7 @@ export function Home() {
             <div className="animate-float relative z-10 overflow-hidden rounded-[18px] border-2 border-black bg-[#e7e4de] p-2 shadow-[5px_5px_0_#171717]">
               <GuardianPortrait guardian={guardian.key} className="h-[185px] w-[185px] sm:h-[215px] sm:w-[215px]" />
             </div>
-            <span className="absolute top-4 right-5 rounded-full border-2 border-black bg-[#f4f1eb] px-3 py-1 text-[0.62rem] font-black uppercase tracking-[0.12em]">guardião do dia</span>
+            <span className="absolute top-4 right-5 rounded-full border-2 border-black bg-[#f4f1eb] px-3 py-1 text-[0.62rem] font-black uppercase tracking-[0.12em]">seu guardião</span>
           </div>
         </div>
 
@@ -140,26 +155,33 @@ export function Home() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="eyebrow mb-1 text-sage">quatro jeitos de seguir</p>
-            <h2 id="guardian-guild-title" className="font-display text-[1.55rem] text-ink">Sua guilda de guardiões</h2>
-            <p className="mt-1 text-sm text-muted">Um rosto diferente acompanha cada novo dia.</p>
+            <h2 id="guardian-guild-title" className="font-display text-[1.55rem] text-ink">Escolha seu guardião</h2>
+            <p className="mt-1 text-sm text-muted">Você pode trocar de personagem sempre que quiser.</p>
           </div>
-          <span className="rounded-full border border-black bg-[#e4e1db] px-3 py-1.5 text-[0.62rem] font-black uppercase tracking-[.12em]">rotação diária</span>
+          <span className="rounded-full border border-black bg-[#e4e1db] px-3 py-1.5 text-[0.62rem] font-black uppercase tracking-[.12em]">{guardian.name} selecionado</span>
         </div>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {GUARDIANS.map((member) => {
-            const isToday = member.key === guardian.key;
+            const isSelected = member.key === guardian.key;
             return (
-              <article key={member.key} className={`relative flex items-center gap-3 overflow-hidden rounded-[17px] border-2 border-black p-3 shadow-[3px_3px_0_#171717] ${isToday ? "bg-[#d8d5cf]" : "bg-[#f4f1eb]"}`}>
+              <button
+                key={member.key}
+                type="button"
+                onClick={() => void chooseGuardian(member.key)}
+                disabled={busy}
+                aria-pressed={isSelected}
+                className={`relative flex items-center gap-3 overflow-hidden rounded-[17px] border-2 border-black p-3 text-left shadow-[3px_3px_0_#171717] transition hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-70 ${isSelected ? "bg-[#d8d5cf]" : "bg-[#f4f1eb]"}`}
+              >
                 <GuardianPortrait guardian={member.key} className="h-[66px] w-[66px] shrink-0 border border-black" />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h3 className="font-display text-base leading-tight text-ink">{member.name}</h3>
-                    {isToday && <span className="rounded-full bg-black px-1.5 py-0.5 text-[0.52rem] font-black uppercase tracking-wide text-white">hoje</span>}
+                    <span className="font-display text-base leading-tight text-ink">{member.name}</span>
+                    {isSelected && <span className="flex items-center gap-0.5 rounded-full bg-black px-1.5 py-0.5 text-[0.52rem] font-black uppercase tracking-wide text-white"><Check size={9} /> selecionado</span>}
                   </div>
                   <p className="mt-1 line-clamp-1 text-[0.65rem] font-bold text-muted">{member.title}</p>
                   <p className="mt-1 line-clamp-2 text-[0.66rem] leading-snug text-[#5b5a58]">“{member.motto}”</p>
                 </div>
-              </article>
+              </button>
             );
           })}
         </div>

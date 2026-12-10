@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { AncoraApp } from "@/components/AncoraApp";
 import { AuthScreen } from "@/components/AuthScreen";
+import { guardianByKey, type GuardianKey } from "@/lib/guardians";
+import { apiFetch } from "@/lib/api";
 import { localDay, type AppState } from "@/lib/types";
 
 type Bootstrap =
@@ -12,7 +14,7 @@ type Bootstrap =
   | {
       status: "authenticated";
       initialState: AppState;
-      user: { id: number; name: string; email: string; accent: string; lowEnergy: boolean };
+      user: { id: number; name: string; email: string; accent: string; lowEnergy: boolean; guardian: GuardianKey };
     };
 
 export function AppRoot() {
@@ -20,7 +22,7 @@ export function AppRoot() {
 
   useEffect(() => {
     const authError = new URLSearchParams(window.location.search).get("authError")?.slice(0, 240) ?? "";
-    void fetch("/api/auth/session", { cache: "no-store" })
+    void apiFetch("/api/auth/session", { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || data.detail || "Não foi possível iniciar o Âncora.");
@@ -28,7 +30,11 @@ export function AppRoot() {
           setBootstrap({ status: "anonymous", initialMode: data.initialMode, initialError: authError });
           return;
         }
-        setBootstrap({ status: "authenticated", user: data.user, initialState: data.state });
+        setBootstrap({
+          status: "authenticated",
+          user: { ...data.user, guardian: guardianByKey(data.user.guardian).key },
+          initialState: data.state,
+        });
       })
       .catch((error: unknown) => {
         setBootstrap({

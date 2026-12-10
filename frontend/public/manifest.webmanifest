@@ -2,13 +2,13 @@
   "name": "Âncora — autocuidado",
   "short_name": "Âncora",
   "description": "Um espaço privado para respirar, escrever e encontrar apoio.",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#f4f1eb",
   "theme_color": "#171717",
   "lang": "pt-BR",
   "icons": [
-    { "src": "/pwa-icon.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/pwa-icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "./pwa-icon.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./pwa-icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
   ]
 }

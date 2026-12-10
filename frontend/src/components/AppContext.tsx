@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { GuardianKey } from "@/lib/guardians";
 import type { AccentKey, AppState, ViewKey } from "@/lib/types";
 
 export type NavigationOptions = {
@@ -19,6 +20,8 @@ export type AppContextValue = {
   setAccent: (accent: AccentKey) => void;
   lowEnergy: boolean;
   setLowEnergy: (value: boolean) => void;
+  guardian: GuardianKey;
+  setGuardian: (guardian: GuardianKey) => void;
   quickMood: (mood: number) => void;
   action: (url: string, init: RequestInit, message: string) => Promise<boolean>;
   busy: boolean;

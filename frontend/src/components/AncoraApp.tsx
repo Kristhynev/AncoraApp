@@ -36,6 +36,8 @@ import { MicroActions } from "@/components/views/MicroActions";
 import { Contacts } from "@/components/views/Contacts";
 import { Chat } from "@/components/views/Chat";
 import { EmergencyButton } from "@/components/EmergencyButton";
+import { apiFetch } from "@/lib/api";
+import type { GuardianKey } from "@/lib/guardians";
 import { accentInfo, dayToDate, formatLongDate, localDay, type AccentKey, type AppState, type ViewKey } from "@/lib/types";
 
 const FULL_NAV: { key: ViewKey; label: string; icon: LucideIcon }[] = [
@@ -66,7 +68,7 @@ export function AncoraApp({
 }: {
   initialState: AppState;
   initialDay: string;
-  user: { id: number; name: string; email: string; accent: string; lowEnergy: boolean };
+  user: { id: number; name: string; email: string; accent: string; lowEnergy: boolean; guardian: GuardianKey };
 }) {
   const [state, setState] = useState<AppState>(initialState);
   const [today, setToday] = useState(initialDay);
@@ -75,6 +77,7 @@ export function AncoraApp({
   const [autoStart, setAutoStart] = useState(false);
   const [accent, setAccent] = useState<AccentKey>(accentInfo(user.accent).key);
   const [lowEnergy, setLowEnergy] = useState(user.lowEnergy);
+  const [guardian, setGuardian] = useState<GuardianKey>(user.guardian);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [showSamples, setShowSamples] = useState(true);
@@ -96,7 +99,7 @@ export function AncoraApp({
   const notify = useCallback((message: string) => setToast(message), []);
 
   const refresh = useCallback(async () => {
-    const response = await fetch("/api/state", { cache: "no-store" });
+    const response = await apiFetch("/api/state", { cache: "no-store" });
     if (!response.ok) throw new Error("Falha ao recarregar");
     const data: AppState = await response.json();
     setState(data);
@@ -106,7 +109,7 @@ export function AncoraApp({
     async (url, init, message) => {
       setBusy(true);
       try {
-        const response = await fetch(url, {
+        const response = await apiFetch(url, {
           ...init,
           headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
         });
@@ -137,7 +140,8 @@ export function AncoraApp({
   const hasSamples =
     state.checkins.some((item) => item.isSample) ||
     state.journal.some((item) => item.isSample) ||
-    state.anchors.some((item) => item.isSample);
+    state.anchors.some((item) => item.isSample) ||
+    state.sessions.some((item) => item.isSample);
 
   const contextValue: AppContextValue = {
     state,
@@ -150,6 +154,8 @@ export function AncoraApp({
     setAccent,
     lowEnergy,
     setLowEnergy,
+    guardian,
+    setGuardian,
     quickMood,
     action,
     busy,
@@ -161,9 +167,9 @@ export function AncoraApp({
 
   async function logout() {
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const response = await apiFetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error("Falha ao sair");
-      window.location.replace("/");
+      window.location.replace(import.meta.env.BASE_URL);
     } catch {
       notify("Não foi possível encerrar a sessão.");
     }

@@ -4,6 +4,7 @@ import { ArrowRight, LockKeyhole, Mail, Shield, Sparkles, UserRound } from "luci
 import { useEffect, useState, type FormEvent } from "react";
 import { AnchorLogo } from "@/components/AnchorLogo";
 import { GuardianPortrait } from "@/components/GuardianPortrait";
+import { apiFetch, apiUrl } from "@/lib/api";
 import { GUARDIANS } from "@/lib/guardians";
 
 type AuthMode = "login" | "register";
@@ -41,14 +42,14 @@ export function AuthScreen({ initialMode, initialError = "" }: { initialMode: Au
     setSubmitting(true);
     setError("");
     try {
-      const response = await fetch(mode === "login" ? "/api/auth/login" : "/api/auth/register", {
+      const response = await apiFetch(mode === "login" ? "/api/auth/login" : "/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, email: identifier, password }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || data.detail || "Não foi possível entrar.");
-      window.location.replace("/");
+      window.location.replace(import.meta.env.BASE_URL);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Não foi possível entrar. Tente novamente.");
     } finally {
@@ -75,7 +76,7 @@ export function AuthScreen({ initialMode, initialError = "" }: { initialMode: Au
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-[#aaa8a2]">Um personagem diferente traz uma lembrança diferente a cada dia.</p>
+            <p className="mt-3 text-xs leading-relaxed text-[#aaa8a2]">Escolha o guardião que vai acompanhar sua jornada.</p>
           </div>
 
           <div className="auth-quote mt-auto pt-7"><Sparkles size={17} /><span>Você só precisa chegar como está.</span></div>
@@ -112,11 +113,11 @@ export function AuthScreen({ initialMode, initialError = "" }: { initialMode: Au
 
           <div className="auth-guest-entry">
             <div className="auth-guest-divider"><span>ou</span></div>
-            <a className="btn btn-outline w-full py-3" href="/api/auth/google/start">
+            <a className="btn btn-outline w-full py-3" href={apiUrl("/api/auth/google/start")}>
               <span aria-hidden="true" className="flex h-4 w-4 items-center justify-center rounded-full border border-[#4285f4] text-[10px] font-black text-[#4285f4]">G</span>
               Entrar com Google
             </a>
-            <a className="btn btn-outline w-full py-3" href="/api/auth/guest"><UserRound size={16} /> Entrar como visitante</a>
+            <a className="btn btn-outline w-full py-3" href={apiUrl("/api/auth/guest")}><UserRound size={16} /> Entrar como visitante</a>
             <p>Sem senha nem cadastro. O perfil temporário e os registros são apagados ao sair.</p>
           </div>
 
