@@ -1,8 +1,8 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from backend.main import check_password, frontend_home, make_password_hash
+from backend.main import check_password, frontend_home, make_password_hash, seed_user
 
 
 class PasswordHashTests(unittest.TestCase):
@@ -33,6 +33,18 @@ class FrontendRedirectTests(unittest.TestCase):
         self.assertEqual(parsed.path, "/AncoraApp/")
         self.assertEqual(query["authError"], ["Google login is not configured"])
         self.assertTrue(query.get("_"))
+
+
+class SeedUserTests(unittest.TestCase):
+    def test_skips_samples_when_user_already_has_data(self):
+        db = MagicMock()
+        db.execute.return_value.rowcount = 1
+        db.scalar.return_value = 1
+
+        seed_user(db, 7)
+
+        db.add_all.assert_not_called()
+        db.commit.assert_called_once()
 
 
 if __name__ == "__main__":

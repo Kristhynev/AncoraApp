@@ -316,6 +316,13 @@ def seed_user(db: Session, user_id: int) -> None:
     if not inserted.rowcount:
         db.rollback()
         return
+    has_existing_data = any(
+        db.scalar(select(model.id).where(model.user_id == user_id).limit(1))
+        for model in (Checkin, JournalEntry, Anchor, BreathingSession)
+    )
+    if has_existing_data:
+        db.commit()
+        return
     today = local_day()
     db.add_all([
         Anchor(user_id=user_id, title=title, body=body, category=category, tone=tone, is_sample=True)
