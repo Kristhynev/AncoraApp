@@ -45,7 +45,7 @@ export type AppState = {
   sessions: BreathingSession[];
 };
 
-export type ViewKey = "hoje" | "checkin" | "respirar" | "diario" | "ancoras" | "insights" | "aparencia" | "baixa-energia" | "ajuda" | "microacoes" | "contatos" | "chat";
+export type ViewKey = "hoje" | "checkin" | "respirar" | "diario" | "ancoras" | "insights" | "aparencia" | "perfil" | "baixa-energia" | "ajuda" | "microacoes" | "contatos" | "chat";
 
 export const MOODS = [
   { value: 1, label: "Tempestade", short: "Pesado", color: "#494845", soft: "#d8d5cf" },

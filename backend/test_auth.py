@@ -1,8 +1,13 @@
+import asyncio
+import json
 import unittest
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from backend.main import check_password, frontend_home, make_password_hash, seed_user
+from fastapi import HTTPException
+from starlette.requests import Request
+
+from backend.main import User, check_password, frontend_home, make_password_hash, seed_user, update_profile
 
 
 class PasswordHashTests(unittest.TestCase):
@@ -45,6 +50,74 @@ class SeedUserTests(unittest.TestCase):
 
         db.add_all.assert_not_called()
         db.commit.assert_called_once()
+
+
+class ProfileUpdateTests(unittest.TestCase):
+    def request(self, body):
+        body_bytes = json.dumps(body).encode()
+
+        async def receive():
+            return {"type": "http.request", "body": body_bytes, "more_body": False}
+
+        scope = {
+            "type": "http",
+            "method": "PATCH",
+            "path": "/api/profile",
+            "raw_path": b"/api/profile",
+            "query_string": b"",
+            "headers": [(b"content-type", b"application/json")],
+            "server": ("test", 80),
+            "client": ("test", 1234),
+            "scheme": "http",
+            "http_version": "1.1",
+        }
+        return Request(scope, receive)
+
+    def user(self):
+        return User(
+            id=7,
+            name="Nome antigo",
+            email="antigo@example.com",
+            password_hash=make_password_hash("senha-atual"),
+            accent="ink",
+            low_energy=False,
+            guardian="musico",
+        )
+
+    def test_updates_name_email_and_password(self):
+        user = self.user()
+        db = MagicMock()
+        db.scalar.return_value = None
+
+        with patch("backend.main.require_user", return_value=user):
+            result = asyncio.run(update_profile(
+                self.request({
+                    "name": "Nome novo",
+                    "email": "novo@example.com",
+                    "currentPassword": "senha-atual",
+                    "newPassword": "senha-nova-123",
+                }),
+                db,
+            ))
+
+        self.assertEqual(result["user"]["name"], "Nome novo")
+        self.assertEqual(result["user"]["email"], "novo@example.com")
+        self.assertTrue(check_password("senha-nova-123", user.password_hash))
+        db.commit.assert_called_once()
+
+    def test_rejects_sensitive_changes_without_current_password(self):
+        db = MagicMock()
+        user = self.user()
+
+        with patch("backend.main.require_user", return_value=user):
+            with self.assertRaises(HTTPException) as raised:
+                asyncio.run(update_profile(
+                    self.request({"email": "novo@example.com"}),
+                    db,
+                ))
+
+        self.assertEqual(raised.exception.status_code, 401)
+        db.commit.assert_not_called()
 
 
 if __name__ == "__main__":

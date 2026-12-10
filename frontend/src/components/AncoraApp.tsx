@@ -37,6 +37,7 @@ import { Contacts } from "@/components/views/Contacts";
 import { Chat } from "@/components/views/Chat";
 import { EmergencyButton } from "@/components/EmergencyButton";
 import { apiFetch, appHomeUrl } from "@/lib/api";
+import { Profile } from "@/components/views/Profile";
 import type { GuardianKey } from "@/lib/guardians";
 import { accentInfo, dayToDate, formatLongDate, localDay, type AccentKey, type AppState, type ViewKey } from "@/lib/types";
 
@@ -50,6 +51,7 @@ const FULL_NAV: { key: ViewKey; label: string; icon: LucideIcon }[] = [
   { key: "chat", label: "Chat", icon: MessageCircle },
   { key: "contatos", label: "Contatos", icon: PhoneCall },
   { key: "aparencia", label: "Aparência", icon: Palette },
+  { key: "perfil", label: "Perfil", icon: UserRound },
 ];
 
 const LOW_NAV: { key: ViewKey; label: string; icon: LucideIcon }[] = [
@@ -59,6 +61,7 @@ const LOW_NAV: { key: ViewKey; label: string; icon: LucideIcon }[] = [
   { key: "microacoes", label: "Microações", icon: ListChecks },
   { key: "chat", label: "Chat", icon: MessageCircle },
   { key: "contatos", label: "Contatos", icon: PhoneCall },
+  { key: "perfil", label: "Perfil", icon: UserRound },
 ];
 
 export function AncoraApp({
@@ -70,6 +73,7 @@ export function AncoraApp({
   initialDay: string;
   user: { id: number; name: string; email: string; accent: string; lowEnergy: boolean; guardian: GuardianKey };
 }) {
+  const [account, setAccount] = useState({ name: user.name, email: user.email });
   const [state, setState] = useState<AppState>(initialState);
   const [today, setToday] = useState(initialDay);
   const [view, setView] = useState<ViewKey>(user.lowEnergy ? "baixa-energia" : "hoje");
@@ -223,7 +227,7 @@ export function AncoraApp({
             </div>
             <div className="mt-5 flex items-center gap-2.5 rounded-xl border border-white/30 bg-white/5 px-3 py-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f4f1eb] text-black"><UserRound size={16} /></span>
-              <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-white">{user.name}</p><p className="truncate text-[0.62rem] text-[#c4c1ba]">{user.email.endsWith("@guest.ancora.invalid") ? "perfil temporário" : user.email}</p></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-white">{account.name}</p><p className="truncate text-[0.62rem] text-[#c4c1ba]">{account.email.endsWith("@guest.ancora.invalid") ? "perfil temporário" : account.email}</p></div>
               <button onClick={() => void logout()} title="Sair da conta" className="rounded-lg p-2 text-white transition hover:bg-white/15"><LogOut size={16} /></button>
             </div>
             <p className="mt-3 text-center text-[0.62rem] tracking-wider text-[#aaa8a2]">feito para dias reais · {new Date().getFullYear()}</p>
@@ -240,7 +244,8 @@ export function AncoraApp({
               {!lowEnergy && <button onClick={() => go("aparencia")} aria-label="Personalizar cores" title="Personalizar cores" className="rounded-full border border-black bg-[#f4f1eb] p-2 text-black"><Palette size={17} /></button>}
               <button onClick={() => void toggleLowEnergy()} aria-label={lowEnergy ? "Voltar ao modo completo" : "Ativar baixa energia"} title={lowEnergy ? "Modo completo" : "Baixa energia"}
                 className={`rounded-full border border-black p-2 ${lowEnergy ? "bg-black text-white" : "bg-[#f4f1eb] text-black"}`}><BatteryLow size={17} /></button>
-              <button onClick={() => void logout()} className="flex items-center gap-1 rounded-full border border-black bg-[#f4f1eb] px-2.5 py-2 text-[0.65rem] font-bold uppercase text-black" title={`Sair de ${user.name}`}><LogOut size={14} /> Sair</button>
+              <button onClick={() => go("perfil")} aria-label="Abrir perfil" title="Abrir perfil" className="rounded-full border border-black bg-[#f4f1eb] p-2 text-black"><UserRound size={16} /></button>
+              <button onClick={() => void logout()} className="flex items-center gap-1 rounded-full border border-black bg-[#f4f1eb] px-2.5 py-2 text-[0.65rem] font-bold uppercase text-black" title={`Sair de ${account.name}`}><LogOut size={14} /> Sair</button>
             </div>
           </header>
         </div>
@@ -252,7 +257,7 @@ export function AncoraApp({
               <span className="flex items-center gap-2 text-xs text-muted"><span className="h-1.5 w-1.5 rounded-full bg-sage" /> seus registros ficam neste espaço</span>
             </div>}
 
-            {user.email.endsWith("@guest.ancora.invalid") && <div className="mb-5 flex items-start gap-2 rounded-xl border-2 border-black bg-[#e4e1db] px-4 py-3 text-xs leading-relaxed text-ink"><Info size={15} className="mt-0.5 shrink-0" /><span><strong>Modo visitante.</strong> Este perfil temporário e seus registros serão apagados quando sair.</span></div>}
+            {account.email.endsWith("@guest.ancora.invalid") && <div className="mb-5 flex items-start gap-2 rounded-xl border-2 border-black bg-[#e4e1db] px-4 py-3 text-xs leading-relaxed text-ink"><Info size={15} className="mt-0.5 shrink-0" /><span><strong>Modo visitante.</strong> Este perfil temporário e seus registros serão apagados quando sair.</span></div>}
 
             {!lowEnergy && showSamples && hasSamples && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dcc4] bg-[#faf4e4] px-4 py-3">
@@ -274,6 +279,7 @@ export function AncoraApp({
               {view === "ancoras" && !lowEnergy && <Anchors />}
               {view === "insights" && !lowEnergy && <Insights />}
               {view === "aparencia" && !lowEnergy && <Appearance />}
+              {view === "perfil" && <Profile user={account} onUserUpdated={setAccount} />}
             </div>
           </div>
         </main>

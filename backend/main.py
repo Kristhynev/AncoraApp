@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, create_engine, delete, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB, insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -807,6 +808,60 @@ async def update_preferences(request: Request, db: Session = Depends(get_db)):
         **({"lowEnergy": values["low_energy"]} if "low_energy" in values else {}),
         **({"guardian": values["guardian"]} if "guardian" in values else {}),
     }
+
+
+@app.patch("/api/profile")
+async def update_profile(request: Request, db: Session = Depends(get_db)):
+    user = require_user(request, db)
+    body = await read_json(request)
+    values: dict[str, Any] = {}
+
+    if "name" in body:
+        name = body["name"]
+        if not isinstance(name, str) or not 2 <= len(name.strip()) <= 80:
+            raise HTTPException(status_code=400, detail="O nome deve ter entre 2 e 80 caracteres.")
+        name = name.strip()
+        if name != user.name:
+            values["name"] = name
+
+    email = user.email
+    if "email" in body:
+        email = body["email"]
+        if not isinstance(email, str):
+            raise HTTPException(status_code=400, detail="Digite um e-mail válido.")
+        email = email.strip().lower()
+        if len(email) > 255 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            raise HTTPException(status_code=400, detail="Digite um e-mail válido.")
+
+    email_changed = email != user.email
+    if email_changed or "newPassword" in body:
+        current_password = body.get("currentPassword")
+        if not isinstance(current_password, str) or not check_password(current_password, user.password_hash):
+            raise HTTPException(status_code=401, detail="Confira sua senha atual para alterar os dados da conta.")
+
+    if email_changed:
+        if db.scalar(select(User.id).where(User.email == email, User.id != user.id)):
+            raise HTTPException(status_code=409, detail="Este e-mail já está em uso.")
+        values["email"] = email
+
+    if "newPassword" in body:
+        new_password = body["newPassword"]
+        if not isinstance(new_password, str) or not 8 <= len(new_password) <= 128:
+            raise HTTPException(status_code=400, detail="A nova senha precisa ter entre 8 e 128 caracteres.")
+        values["password_hash"] = make_password_hash(new_password)
+
+    if not values:
+        raise HTTPException(status_code=400, detail="Nenhuma alteração foi enviada.")
+
+    for field, value in values.items():
+        setattr(user, field, value)
+    try:
+        db.commit()
+    except IntegrityError as exception:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Este e-mail já está em uso.") from exception
+    db.refresh(user)
+    return {"ok": True, "user": user_payload(user)}
 
 
 @app.get("/api/contacts")
