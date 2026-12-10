@@ -4,7 +4,7 @@ import { ArrowRight, LockKeyhole, Mail, Shield, Sparkles, UserRound } from "luci
 import { useEffect, useState, type FormEvent } from "react";
 import { AnchorLogo } from "@/components/AnchorLogo";
 import { GuardianPortrait } from "@/components/GuardianPortrait";
-import { apiFetch, apiUrl } from "@/lib/api";
+import { apiFetch, appHomeUrl, apiUrl } from "@/lib/api";
 import { GUARDIANS } from "@/lib/guardians";
 
 type AuthMode = "login" | "register";
@@ -49,7 +49,7 @@ export function AuthScreen({ initialMode, initialError = "" }: { initialMode: Au
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || data.detail || "Não foi possível entrar.");
-      window.location.replace(import.meta.env.BASE_URL);
+      window.location.replace(appHomeUrl());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Não foi possível entrar. Tente novamente.");
     } finally {

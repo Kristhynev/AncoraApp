@@ -408,12 +408,15 @@ def public_origin(request: Request) -> str:
     return os.getenv("PUBLIC_BASE_URL", str(request.base_url).rstrip("/")).rstrip("/")
 
 
-def frontend_home() -> str:
-    return f"{os.getenv('FRONTEND_URL', '').rstrip('/')}/"
+def frontend_home(query: dict[str, str] | None = None) -> str:
+    params = {"_": secrets.token_hex(8)}
+    if query:
+        params.update(query)
+    return f"{os.getenv('FRONTEND_URL', '').rstrip('/')}/?{urllib.parse.urlencode(params)}"
 
 
 def auth_error_redirect(message: str) -> RedirectResponse:
-    location = f"{frontend_home()}?{urllib.parse.urlencode({'authError': message})}"
+    location = frontend_home({"authError": message})
     return RedirectResponse(location, status_code=303)
 
 

@@ -1,6 +1,8 @@
 import unittest
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
-from backend.main import check_password, make_password_hash
+from backend.main import check_password, frontend_home, make_password_hash
 
 
 class PasswordHashTests(unittest.TestCase):
@@ -19,6 +21,18 @@ class PasswordHashTests(unittest.TestCase):
 
         self.assertTrue(check_password("new-password", stored))
         self.assertFalse(check_password("incorrect-password", stored))
+
+
+class FrontendRedirectTests(unittest.TestCase):
+    def test_frontend_home_preserves_query_and_adds_cache_buster(self):
+        with patch.dict("os.environ", {"FRONTEND_URL": "https://kristhynev.github.io/AncoraApp/"}):
+            url = frontend_home({"authError": "Google login is not configured"})
+
+        parsed = urlsplit(url)
+        query = parse_qs(parsed.query)
+        self.assertEqual(parsed.path, "/AncoraApp/")
+        self.assertEqual(query["authError"], ["Google login is not configured"])
+        self.assertTrue(query.get("_"))
 
 
 if __name__ == "__main__":

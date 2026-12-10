@@ -36,7 +36,7 @@ import { MicroActions } from "@/components/views/MicroActions";
 import { Contacts } from "@/components/views/Contacts";
 import { Chat } from "@/components/views/Chat";
 import { EmergencyButton } from "@/components/EmergencyButton";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, appHomeUrl } from "@/lib/api";
 import type { GuardianKey } from "@/lib/guardians";
 import { accentInfo, dayToDate, formatLongDate, localDay, type AccentKey, type AppState, type ViewKey } from "@/lib/types";
 
@@ -169,7 +169,7 @@ export function AncoraApp({
     try {
       const response = await apiFetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error("Falha ao sair");
-      window.location.replace(import.meta.env.BASE_URL);
+      window.location.replace(appHomeUrl());
     } catch {
       notify("Não foi possível encerrar a sessão.");
     }
